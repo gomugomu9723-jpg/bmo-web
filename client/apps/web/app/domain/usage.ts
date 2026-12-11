@@ -1,8 +1,7 @@
 import { COUNT_LOCALE, countText } from "./numbers";
-import { loginText } from "#shared/claude-logins";
 import { agentProviderNames } from "#shared/types";
 
-import type { ActiveUsage, AgentMode, AgentTokenUsage, HeadlineWindow, TokenSplit, UsageBalance, UsageTally, UsageView } from "#shared/types";
+import type { AgentMode, AgentTokenUsage, HeadlineWindow, TokenSplit, UsageBalance, UsageTally, UsageView } from "#shared/types";
 import type { BarColor } from "bmo-ui/app/domain/bars";
 import type { Translate } from "#shared/wording";
 
@@ -220,29 +219,28 @@ export function liveWindow<T extends HeadlineWindow>(window: T | null | undefine
   return window === null || window === undefined ? null : window.resetsAt === null || window.resetsAt > now ? window : null;
 }
 
-// What names the slot's login on the title bar, where the provider holds more than one to tell apart. With a single
-// login there is nothing to distinguish and the title says nothing about it, and a provider that holds none has no
-// login to name. Where the console counted the login's own number it names it by that, and not by the number the
-// agency put in its name (docs/web.md, 「System and organisation」, the supply tab).
-export function titleAccountLabel(active: ActiveUsage | null): string | null {
-  return active === null || active.logins < 2 ? null : active.accountName;
+// Whether a group's reading stands at a moment: a window still inside its own length, or a balance. A window whose
+// reset has passed says nothing about the window the account is in now, so it is no reading.
+function readingStands(group: UsageGroup, now: number): boolean {
+  return group.balance !== null || group.windows.some((window) => liveWindow(window, now) !== null);
 }
 
-/** What the bar calls the login the slot walks to, or null where it names none. */
-export function slotLoginText(t: Translate, active: ActiveUsage | null): string | null {
-  const name = titleAccountLabel(active);
+// What the title bar stands where nothing is pinned (docs/web.md, 「Usage in the title bar」): the group whose reading
+// actually stands, so the name and the figure beside it are the one account's. A login reports its windows only when
+// a run of its answers, so a login the work has left behind stands with a lapsed window and nothing to show, while
+// the login the runs are really on carries its figures; naming the head of the list there would pair a name with a
+// dash and say nothing about what is being read. So the first group that holds a reading now, and where none holds
+// one, the first group, which says its dash under its own name. None where the reader holds no account at all.
+//
+// With one group there is nothing to tell apart, and the bar names no login.
+export function titleSlot(groups: readonly UsageGroup[], now: number): UsageGroup | null {
+  const group = groups.find((one) => readingStands(one, now)) ?? groups[0];
 
-  return name === null || active === null ? null : loginText(t, name, active.loginNumber);
+  if (group === undefined) return null;
+
+  return groups.length > 1 ? group : { ...group, name: null };
 }
 
-// The two figures the title bar shows: the slot's session and weekly windows, as the agency picked them out of the
-// provider's own vocabulary. A slot that reports none has none, and with no slot there is none.
-export function titleWindows(active: ActiveUsage | null): [HeadlineWindow | null, HeadlineWindow | null] {
-  return active === null ? [null, null] : [active.session, active.week];
-}
-
-// Whether the slot is on a provider with no limit to show: no login and no window. Its title is its name and the
-// one dash, rather than two windows the provider does not have.
 /** A balance in its own currency, written as the locale writes money. */
 export function moneyText(balance: UsageBalance): string {
   try {
@@ -251,10 +249,6 @@ export function moneyText(balance: UsageBalance): string {
     // A currency the runtime does not know stands as its code after the amount.
     return `${new Intl.NumberFormat(COUNT_LOCALE, { maximumFractionDigits: 2 }).format(balance.amount)} ${balance.currency}`;
   }
-}
-
-export function limitless(active: ActiveUsage | null): boolean {
-  return active !== null && active.account === null && active.session === null && active.week === null;
 }
 
 const MINUTE = 60;

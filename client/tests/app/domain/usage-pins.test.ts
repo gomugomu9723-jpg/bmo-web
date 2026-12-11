@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { groupPin, pinnedItems, pinsLoudest, readPins, sourcePin, togglePin } from "../../../apps/web/app/domain/usage-pins";
+import { groupPin, pinnedItems, itemsLoudest, readPins, sourcePin, togglePin } from "../../../apps/web/app/domain/usage-pins";
 import { usageGroups } from "../../../apps/web/app/domain/usage";
 
 import type { AccountUsage, ActiveUsage, HeadlineWindow, UsageSource } from "../../../apps/web/shared/types";
@@ -63,22 +63,22 @@ describe("what the pins stand for", () => {
   });
 });
 
-describe("the colour of the pinned", () => {
+describe("the colour of what the bar stands", () => {
   const groups = usageGroups({ active: null, roads: [], accounts: [account("acc-1", 0.1), account("acc-2", 0.95)] });
 
-  test("is the loudest of the pinned alone", () => {
-    expect(pinsLoudest(pinnedItems(["account:acc-1"], groups, []), NOW)).toBe("muted");
-    expect(pinsLoudest(pinnedItems(["account:acc-1", "account:acc-2"], groups, []), NOW)).toBe("error");
+  test("is the loudest of the items standing alone", () => {
+    expect(itemsLoudest(pinnedItems(["account:acc-1"], groups, []), NOW)).toBe("muted");
+    expect(itemsLoudest(pinnedItems(["account:acc-1", "account:acc-2"], groups, []), NOW)).toBe("error");
   });
 
   test("counts a source's meters only while it is on", () => {
-    expect(pinsLoudest(pinnedItems(["source:2"], [], [source(2, 5)]), NOW)).toBe("error");
-    expect(pinsLoudest(pinnedItems(["source:2"], [], [source(2, 5, false)]), NOW)).toBe("muted");
+    expect(itemsLoudest(pinnedItems(["source:2"], [], [source(2, 5)]), NOW)).toBe("error");
+    expect(itemsLoudest(pinnedItems(["source:2"], [], [source(2, 5, false)]), NOW)).toBe("muted");
   });
 
   test("leaves out a window whose reset has passed", () => {
     const stale = usageGroups({ active: null, roads: [], accounts: [{ ...account("acc-3", 0.99), session: window("five_hour", 0.99, NOW - 1) }] });
 
-    expect(pinsLoudest(pinnedItems(["account:acc-3"], stale, []), NOW)).toBe("muted");
+    expect(itemsLoudest(pinnedItems(["account:acc-3"], stale, []), NOW)).toBe("muted");
   });
 });

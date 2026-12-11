@@ -220,10 +220,10 @@ describe("the usage view", () => {
       supervisors: [],
       usage: []
     });
-    // No worker's spend, no road of the platform's, and the slot is the first of the logins the agency answered them.
-    expect([view?.agents, view?.roads, view?.platform]).toEqual([[], [], null]);
+    // No worker's spend, no road of the platform's, and no slot named: the bar picks among the logins answered.
+    expect([view?.agents, view?.roads, view?.platform, view?.active]).toEqual([[], [], null, null]);
     // Beside its own reads, the provider list is read for the labels the providers stand under, which are nobody's own.
     expect(agency.asked.filter((call) => !call.path.startsWith("/providers")).every((call) => owned(call.path))).toBe(true);
-    expect(view?.active?.account ?? null).toBe(view?.accounts[0]?.id ?? null);
+    expect((view?.accounts.length ?? 0) > 0).toBe(true);
   });
 });

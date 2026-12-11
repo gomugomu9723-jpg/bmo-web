@@ -1,6 +1,6 @@
 <template>
   <UPopover :content="{ align: 'end' }" :ui="{ content: 'w-96 max-w-[calc(100vw-1rem)] flex flex-col gap-3 p-3' }">
-    <!-- The two limit windows of the slot the chat runs on, or one honest dash for a provider with
+    <!-- The two limit windows of the login whose reading stands, or one honest dash for a provider with
          no limit, on every title bar and nothing else. One axis: a percentage is what a window is, and a count of
          tokens set beside one is read as though it were another percentage.
          A phone's bar has no room even for the two — the room's own name was being cut to fit
@@ -30,40 +30,15 @@
         <SkeletonStatus v-if="titleInitial" class="hidden @3xl/title-bar:block" :label="$t('usage.status.loading')"><SkeletonBar class="h-4 w-32" /></SkeletonStatus>
         <span v-else class="hidden @3xl/title-bar:contents">
           <!-- What the reader pinned from the popover, each on the bar in the popover's order and cut off at the end
-               rather than pushing the room's name along; with nothing pinned, the slot the chat runs on. -->
-          <span v-if="pinned" class="flex max-w-[28rem] min-w-0 items-center gap-x-3 overflow-hidden whitespace-nowrap">
-            <UsageTitleSegment v-for="item in pinnedNow" :key="item.key" :item="item" :name="item.group !== null ? slotName(item.group) : item.source.name" :now="now" />
+               rather than pushing the room's name along; with nothing pinned, the one login whose reading stands, as
+               the same segment under its own name. The name and the figures beside it are one account's, whichever
+               provider that account is on. -->
+          <span v-if="items.length > 0" class="flex max-w-[28rem] min-w-0 items-center gap-x-3 overflow-hidden whitespace-nowrap">
+            <UsageTitleSegment v-for="item in items" :key="item.key" :item="item" :name="item.group !== null ? slotName(item.group) : item.source.name" :now="now" />
           </span>
-          <template v-else>
-          <!-- The slot the chat runs on, under its provider's name: the agency's answer, never the screen's pick. -->
-          <template v-if="usage.active !== null">
-            <span class="max-w-32 truncate text-sm text-muted">{{ slotName(usage.active) }}</span>
-            <!-- Which login the two figures are of, where the agency holds more than one to tell apart.
-                 Two logins report the same windows, each about its own limit, so a figure with no
-                 login named is a figure about nobody. -->
-            <template v-if="accountName !== null">
-              <span class="text-muted">·</span>
-              <span class="max-w-32 truncate text-sm text-muted">{{ accountName }}</span>
-            </template>
-            <span class="text-muted">·</span>
-          </template>
-          <!-- A provider with no login and no window has no limit to show, so it stands as its name and what it has
-               left in money where the agency reads a balance, and one dash where it reads none, rather than as two
-               windows it does not have. -->
-          <template v-if="limitless(usage.active)">
-            <span v-if="usage.active?.balance" class="tabular-nums text-muted"><span class="text-sm text-muted">{{ $t("usage.label.balance") }}</span> {{ moneyText(usage.active.balance) }}</span>
-            <span v-else class="text-muted"><span class="text-sm text-muted">{{ $t("usage.title.remaining") }}</span> —</span>
-          </template>
-          <template v-else>
-            <span :class="toneClass(shareTone(liveWindow(session, now)))">
-              <span class="text-sm text-muted">{{ $t("usage.label.window_session") }}</span> {{ shareText(liveWindow(session, now)) }}
-            </span>
-            <span class="text-muted">·</span>
-            <span :class="toneClass(shareTone(liveWindow(weekly, now)))">
-              <span class="text-sm text-muted">{{ $t("usage.label.window_weekly") }}</span> {{ shareText(liveWindow(weekly, now)) }}
-            </span>
-          </template>
-          </template>
+          <!-- A reader who holds no account and pinned nothing has no figure to show, so the bar says it has none
+               rather than standing windows nobody reported. -->
+          <span v-else class="text-muted"><span class="text-sm text-muted">{{ $t("usage.title.remaining") }}</span> —</span>
         </span>
       </UButton>
     </UTooltip>
@@ -126,9 +101,9 @@ import { OWN_ACCOUNTS_ADDRESS } from "~/domain/accounts";
 import { useReadFailure } from "~/domain/events";
 import { useTitleBarShort } from "~/domain/title-bar";
 import { modeLabel } from "~/domain/status";
-import { knownMode, limitless, liveWindow, loudestTone, moneyText, shareText, shareTone, slotLoginText, titleWindows, toneClass, usageGroups } from "~/domain/usage";
+import { knownMode, titleSlot, toneClass, usageGroups } from "~/domain/usage";
 import { useUsageRead } from "~/domain/usage-read";
-import { groupPin, pinnedItems, pinsLoudest } from "~/domain/usage-pins";
+import { groupPin, itemsLoudest, pinnedItems } from "~/domain/usage-pins";
 import { useUsagePins } from "~/domain/usage-pins-read";
 import { sourcesLoudest } from "~/domain/usage-sources";
 import { useUsageSourcesRead } from "~/domain/usage-sources-read";
@@ -136,6 +111,7 @@ import { useUsageSourcesRead } from "~/domain/usage-sources-read";
 import { loginText } from "#shared/claude-logins";
 import type { FallbackView } from "#shared/types";
 import type { UsageGroup, UsageTone } from "~/domain/usage";
+import type { TitleItem } from "~/domain/usage-pins";
 
 const { t } = useI18n();
 const short = useTitleBarShort();
@@ -164,44 +140,53 @@ const usageFailure = useReadFailure({
   reread: rereadAll
 });
 
-// Each account as a group of its own, and the slot the chat runs on where it is no account.
+// Each account as a group of its own, in the agency's order, and a provider that holds no login where there is one.
 const groups = computed(() => usageGroups(usage.value));
 
-// Whose figures the title's are is the agency's answer: the provider the road answers on and the login it walks to
-// now, not the head of the account order.
-const accountName = computed(() => slotLoginText(t, usage.value.active));
-const focusedWindows = computed(() => titleWindows(usage.value.active));
-const session = computed(() => focusedWindows.value[0]);
-const weekly = computed(() => focusedWindows.value[1]);
-
-// What the folded mark reads as: the loudest of the two windows it stands for. Those two are the
-// whole of the bar, so the mark stands for the whole of it.
-// The reader's own usage sources speak in it too, so a source running low is not hidden by the folding.
+// The reader's own usage sources, which the popover holds under the accounts and the folded mark speaks for too.
 const { sources, status: sourcesStatus } = useUsageSourcesRead();
 const sourcesInitial = useInitialRead(sourcesStatus);
 
 // What the reader pinned to the bar, and what of it stands now, in the popover's order. A pin whose target is gone
-// stays kept and is skipped; with nothing standing the bar is the slot the chat runs on, as it is for a reader who
-// pinned nothing.
+// stays kept and is skipped; with nothing standing the bar is the one login whose reading stands, as it is for a
+// reader who pinned nothing.
 const { pins, settled: pinsSettled, failure: pinFailure, toggle } = useUsagePins();
 const pinnedNow = computed(() => pinnedItems(pins.value, groups.value, sources.value));
 const pinned = computed(() => pinnedNow.value.length > 0);
 
-// The bar is not drawn until what decides it has been read, so the chat's slot is not shown for a moment and taken
-// away again.
-const titleInitial = computed(() => usageInitial.value || !pinsSettled.value || (pins.value.some((pin) => pin.startsWith("source:")) && sourcesInitial.value));
+// The one group the bar stands where nothing is pinned: the login whose reading stands, under its own name and with
+// its own figures, so the pair is one account's whichever provider it is on and a lapsed window never stands a dash
+// under a name that was not read.
+const slot = computed<TitleItem | null>(() => {
+  const group = titleSlot(groups.value, now.value);
 
-// The names of what is pinned, for the mark that stands for them where the bar folds.
-const tipText = computed(() => {
-  if (pinned.value) return t("usage.title.remaining_of", { name: pinnedNow.value.map((item) => (item.group !== null ? groupName(item.group) : item.source.name)).join(", ") });
-
-  return accountName.value === null ? t("usage.title.remaining") : t("usage.title.remaining_of", { name: accountName.value });
+  return group === null ? null : { key: groupPin(group), group, source: null };
 });
 
-const loudest = computed<UsageTone>(() => {
-  if (pinned.value) return pinsLoudest(pinnedNow.value, now.value);
+// What the bar stands, pinned or not, as the segments the pins are drawn as.
+const items = computed<TitleItem[]>(() => (pinned.value ? pinnedNow.value : slot.value === null ? [] : [slot.value]));
 
-  const tones = [loudestTone([liveWindow(session.value, now.value), liveWindow(weekly.value, now.value)]), sourcesLoudest(sources.value)];
+// The bar is not drawn until what decides it has been read, so the login whose reading stands is not shown for a
+// moment and taken away again.
+const titleInitial = computed(() => usageInitial.value || !pinsSettled.value || (pins.value.some((pin) => pin.startsWith("source:")) && sourcesInitial.value));
+
+// The names of what the bar stands, for the mark that stands for it where the bar folds: folded there is nowhere
+// else to say whose figures these are, and the provider is part of that name.
+const tipText = computed(() => {
+  const names = items.value.map((item) => (item.group !== null ? groupName(item.group) : item.source.name));
+
+  return names.length === 0 ? t("usage.title.remaining") : t("usage.title.remaining_of", { name: names.join(", ") });
+});
+
+// What the folded mark reads as: the loudest of what the bar stands, so the mark stands for the whole of it and
+// nothing is quietly hidden by the folding. With nothing pinned the reader's own usage sources speak in it as well;
+// what is pinned decides the mark alone, the reader having chosen it.
+const loudest = computed<UsageTone>(() => {
+  const standing = itemsLoudest(items.value, now.value);
+
+  if (pinned.value) return standing;
+
+  const tones = [standing, sourcesLoudest(sources.value)];
 
   return tones.includes("error") ? "error" : tones.includes("warning") ? "warning" : "muted";
 });

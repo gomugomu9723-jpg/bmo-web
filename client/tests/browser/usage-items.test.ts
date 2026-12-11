@@ -151,9 +151,10 @@ describe.skipIf(!origin || !touchReady())("a person's own usage items", () => {
     await page.context().close();
   }, TEST_MS);
 
-  // Their logins being two, the bar names the one its windows are of, by its number among theirs, and so does the hint
-  // of the mark once the bar is too short to name it; neither ever says the name or the id the agency keeps it by.
-  test("a member's title bar names their own login by its number and stands its windows at a desk's width", async () => {
+  // Their logins being two, the bar names the one whose reading stands, by its provider and its number among theirs,
+  // and so does the hint of the mark once the bar is too short to name it; neither ever says the name or the id the
+  // agency keeps it by.
+  test("a member's title bar names the login its windows are of and stands them at a desk's width", async () => {
     const page = await signedIn(MEMBER, "/rooms", true);
 
     try {
@@ -166,7 +167,8 @@ describe.skipIf(!origin || !touchReady())("a person's own usage items", () => {
       await page.setViewportSize({ width: 700, height: 900 });
       await mark.hover();
 
-      const hint = page.getByText(wording("usage.title.remaining_of", { name: numbered("01") })).first();
+      // Folded, the hint is the only place the figures are named, so it names the provider as well as the login.
+      const hint = page.getByText(wording("usage.title.remaining_of", { name: `Claude Code · ${numbered("01")}` })).first();
 
       await hint.waitFor({ timeout: 10_000 });
       expect(await page.locator("body").innerText()).not.toMatch(AGENCY_NAME);

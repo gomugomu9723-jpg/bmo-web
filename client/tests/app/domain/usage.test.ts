@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 
 import { wording } from "../../../apps/web/shared/wording";
 
-import { agentUsage, figureText, kindFigures, kindsKnown, usageOver, knownMode, limitless, liveWindow, loudestTone, resetClock, resetDay, resetText, shareText, shareTone, slotLoginText, titleAccountLabel, titleWindows, tokenText, totalText, unsplitText, untilText, usageBar, usageGroups, platformGroups, windowLabel, moneyText, requestsLabel, requestsText, accountGroup, providerGroups, requestsPercent } from "../../../apps/web/app/domain/usage";
+import { agentUsage, figureText, kindFigures, kindsKnown, usageOver, knownMode, liveWindow, loudestTone, resetClock, resetDay, resetText, shareText, shareTone, titleSlot, tokenText, totalText, unsplitText, untilText, usageBar, usageGroups, platformGroups, windowLabel, moneyText, requestsLabel, requestsText, accountGroup, providerGroups, requestsPercent } from "../../../apps/web/app/domain/usage";
 
 import type { AccountUsage, ActiveUsage, AgentTokenUsage, HeadlineWindow, UsageView } from "../../../apps/web/shared/types";
-import type { UsageBar, UsageSegment } from "../../../apps/web/app/domain/usage";
+import type { UsageBar, UsageGroup, UsageSegment } from "../../../apps/web/app/domain/usage";
 import KO from "../../fixtures/app/domain/usage.test.ko.json";
 
 // One line of a tally: the plain total, and the four kinds behind it. The default carries a split; a caller that
@@ -455,50 +455,46 @@ describe("the day a window starts over on", () => {
   });
 });
 
-// The title bar stands for what a run is about to meet, so it reads the slot the agency says the chat runs on. The
-// head of the account order is not that login whenever the road has passed it over, and reading it there would
-// stand that login's red on the bar while every run answers on another.
-describe("whose window the title bar shows", () => {
-  const second = { name: "five_hour", utilization: 0.9, resetsAt: 1_788_570_000, durationMinutes: null, limitName: null };
+// The bar names the login whose reading stands, and stands that login's own figures beside it. A login reports its
+// windows only when a run of its answers, so the head of the account order is a name with nothing to show whenever
+// the work has moved on to another login, and standing that name beside a dash says nothing about what is being read.
+describe("whose reading the title bar shows", () => {
+  const at = 1_788_000_000;
+  const live: HeadlineWindow = { name: "five_hour", utilization: 0.4, resetsAt: at + 3_600, durationMinutes: 300, limitName: null };
+  const lapsed: HeadlineWindow = { ...live, resetsAt: at - 60 };
+  // A codex login names its windows in its provider's own vocabulary, and the bar reads it as any other login's.
+  const primary: HeadlineWindow = { name: "codex:codex:primary", utilization: 0.75, resetsAt: at + 7_200, durationMinutes: 300, limitName: null };
 
-  function active(over: Partial<ActiveUsage> = {}): ActiveUsage {
-    return { provider: "claude-code", label: "Claude Code", account: "default", accountName: "Account A", loginNumber: null, logins: 2, session, week: null, balance: null, ...over };
+  function group(id: string, over: Partial<UsageGroup> = {}): UsageGroup {
+    return { id, provider: "claude-code", label: "Claude Code", account: id, name: `Account ${id}`, loginNumber: null, windows: [], balance: null, ...over };
   }
 
-  test("the figures are the slot's, not the first of the order", () => {
-    expect(titleWindows(active())[0]?.utilization).toBe(0.123);
-    expect(titleWindows(active({ account: "second", accountName: "Account B", session: second }))[0]?.utilization).toBe(0.9);
+  test("is the first login whose window still stands, whatever provider that login is on", () => {
+    const lapsedLogin = group("a", { windows: [lapsed] });
+    const codexLogin = group("b", { provider: "codex", label: "codex", name: "Account b", windows: [primary] });
+    const standingLogin = group("a", { windows: [live] });
+
+    expect(titleSlot([lapsedLogin, codexLogin], at)).toEqual(codexLogin);
+    expect(titleSlot([standingLogin, codexLogin], at)).toEqual(standingLogin);
   });
 
-  test("the login is named on the bar, and only where there is more than one", () => {
-    expect(titleAccountLabel(active())).toBe("Account A");
-    expect(titleAccountLabel(active({ logins: 1 }))).toBeNull();
+  // A provider paid by the request states no window, and its balance is the reading it has.
+  test("and a balance counts as a reading", () => {
+    const paid = group("b", { provider: "provider-x", label: "Provider X", account: null, name: null, balance: { amount: 4, currency: "USD", seenAt: at, requests: null } });
+
+    expect(titleSlot([group("a", { windows: [lapsed] }), paid], at)?.id).toBe("b");
   });
 
-  // The bar never shows the number the agency put in a login's name: it shows the number the console counted within
-  // the account that owns the login (docs/web.md, 「System and organisation」, the supply tab).
-  test("the login is named by its own account's number where the console counted one", () => {
-    expect(slotLoginText(wording, active({ accountName: "claude-07", loginNumber: 3 }))).toBe(wording("supply.label.login_numbered", { number: "03" }));
-    expect(slotLoginText(wording, active({ accountName: "hand-named", loginNumber: null }))).toBe("hand-named");
-    expect(slotLoginText(wording, active({ logins: 1, loginNumber: 1 }))).toBeNull();
-    expect(slotLoginText(wording, null)).toBeNull();
+  // Where nothing was read of any of them, the bar keeps to the head of the list and says its dash under that
+  // login's own name: moving to another login with nothing to show would say no more.
+  test("the head of the list where no reading stands anywhere, and none at all where no account does", () => {
+    expect(titleSlot([group("a", { windows: [lapsed] }), group("b")], at)?.id).toBe("a");
+    expect(titleSlot([], at)).toBeNull();
   });
 
-  test("a provider holding no login names none, and with no window it has no limit to show", () => {
-    const other = active({ provider: "provider-x", label: "Provider X", account: null, accountName: null, logins: 0, session: null });
-
-    expect(titleAccountLabel(other)).toBeNull();
-    expect(limitless(other)).toBe(true);
-    expect(limitless(active({ provider: "codex", account: null, accountName: null, logins: 0 }))).toBe(false);
-    expect(limitless(active({ session: null }))).toBe(false);
-  });
-
-  // The agency's own answer is what names the slot, so with none the bar shows dashes rather than guessing at the
-  // head of the list.
-  test("with no slot named the bar shows no login's figures", () => {
-    expect(titleAccountLabel(null)).toBeNull();
-    expect(titleWindows(null)).toEqual([null, null]);
-    expect(limitless(null)).toBe(false);
+  test("the login is named only where the reader holds more than one group", () => {
+    expect(titleSlot([group("a", { windows: [live] })], at)?.name).toBeNull();
+    expect(titleSlot([group("a", { windows: [live] }), group("b")], at)?.name).toBe("Account a");
   });
 });
 

@@ -103,21 +103,21 @@ describe("the slot the chat runs on", () => {
 });
 
 // Everyone reads their own logins alone, an administrator included (docs/web.md, 「Usage in the title bar」): the agency
-// answers them their own, the first standing as the slot their work goes out on, and nothing of the platform's.
+// answers them their own, each with its own windows, and nothing of the platform's. It names no slot: which login the
+// title bar stands is read off these accounts, the one whose reading stands.
 describe("a person's own usage", () => {
-  test("stands their own logins, the first as their slot with its windows, and no worker, road or other slot", () => {
+  test("stands their own logins with their own windows, and no slot, worker or road", () => {
     // A person's fallback answer names no slot of the platform's and lists their own logins alone.
     const answer = { active: null, accounts: [{ id: "own-1", name: "My login", place: 1 }] };
     const view = personUsageView(answer, [account("own-1", windows(0.42, 0.99))], labels);
 
-    expect(view.active).toMatchObject({ provider: "claude-code", label: "Claude Code", account: "own-1", accountName: "My login", logins: 1 });
-    expect(view.active?.session?.utilization).toBe(0.42);
-    expect(view.active?.week?.utilization).toBe(0.99);
-    expect(view.accounts.map((one) => one.id)).toEqual(["own-1"]);
-    expect([view.roads, view.agents, view.contexts, view.platform]).toEqual([[], [], [], null]);
+    expect(view.accounts).toMatchObject([{ id: "own-1", name: "My login", provider: "claude-code", label: "Claude Code" }]);
+    expect(view.accounts[0]?.session?.utilization).toBe(0.42);
+    expect(view.accounts[0]?.week?.utilization).toBe(0.99);
+    expect([view.active, view.roads, view.agents, view.contexts, view.platform]).toEqual([null, [], [], [], null]);
   });
 
-  test("names no slot where the person holds no login", () => {
+  test("and nothing at all where the person holds no login", () => {
     expect(personUsageView({ active: null, accounts: [] }, [], labels)).toEqual({ active: null, roads: [], accounts: [], agents: [], contexts: [], platform: null });
   });
 });

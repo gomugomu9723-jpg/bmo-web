@@ -20,6 +20,8 @@ import type { UsageView } from "../../../apps/web/shared/types";
 const source = await Bun.file(new URL("../../../apps/web/app/components/UsageMeters.vue", import.meta.url)).text();
 const template = source.slice(0, source.indexOf("<script"));
 const pinButton = await Bun.file(new URL("../../../apps/web/app/components/UsagePinButton.vue", import.meta.url)).text();
+// Every item the bar stands — what is pinned, and the one login whose reading stands — is drawn as this segment.
+const segment = await Bun.file(new URL("../../../apps/web/app/components/UsageTitleSegment.vue", import.meta.url)).text();
 // What one group of the panel holds is the figures component the providers tab shows too.
 const figuresSource = await Bun.file(new URL("../../../apps/web/app/components/UsageFigures.vue", import.meta.url)).text();
 const figures = figuresSource.slice(0, figuresSource.indexOf("<script"));
@@ -39,7 +41,7 @@ describe("the mark the figures fold into", () => {
   test("there is a template to read, so nothing below passes on an empty string", () => {
     expect(template.length).toBeGreaterThan(500);
     expect(template).toContain("i-material-symbols-speed");
-    expect(template).toContain("shareText(liveWindow(session, now))");
+    expect(template).toContain('<UsageTitleSegment v-for="item in items"');
   });
 
   test("stands only on a short bar, and the figures only on a bar that is not", () => {
@@ -48,11 +50,11 @@ describe("the mark the figures fold into", () => {
     expect(template).toContain('<span v-else class="hidden @3xl/title-bar:contents">');
   });
 
-  // Folded there is nowhere on the bar to name the login, and the mark is named on hover like
-  // every icon button, so the login is said there.
-  test("names the login in the tooltip it already carries", () => {
-    expect(source).toContain('t("usage.title.remaining_of", { name: accountName.value })');
-    expect(source).toContain('t("usage.title.remaining_of", { name: pinnedNow.value.map');
+  // Folded there is nowhere on the bar to name the provider and the login, and the mark is named on hover like
+  // every icon button, so they are said there, each item of the bar under the name the bar gives it.
+  test("names what the figures are of in the tooltip it already carries", () => {
+    expect(source).toContain('t("usage.title.remaining_of", { name: names.join(", ") })');
+    expect(source).toContain("items.value.map((item) => (item.group !== null ? groupName(item.group) : item.source.name))");
     expect(tagOf(':text="tipText"')).toContain(':disabled="!short && !pinned"');
   });
 
@@ -61,9 +63,11 @@ describe("the mark the figures fold into", () => {
   });
 
   // What is pinned decides the bar, the folded mark's colour and the wait before it is drawn.
-  test("follows what is pinned, and the slot the chat runs on where nothing stands pinned", () => {
-    expect(source).toContain("if (pinned.value) return pinsLoudest(pinnedNow.value, now.value)");
-    expect(template).toContain('<UsageTitleSegment v-for="item in pinnedNow"');
+  test("follows what is pinned, and the login whose reading stands where nothing stands pinned", () => {
+    expect(source).toContain("const standing = itemsLoudest(items.value, now.value)");
+    expect(source).toContain("const tones = [standing, sourcesLoudest(sources.value)]");
+    expect(source).toContain("const group = titleSlot(groups.value, now.value)");
+    expect(source).toContain("pinned.value ? pinnedNow.value : slot.value === null ? [] : [slot.value]");
     expect(template).toContain('<SkeletonStatus v-if="titleInitial"');
     expect(source).toContain("!pinsSettled.value");
   });
@@ -100,34 +104,37 @@ describe("what the wide bar carries", () => {
   // The wide shape of the bar: what stands where the fold is not in force.
   const wide = template.slice(template.indexOf('<span v-else class="hidden @3xl/title-bar:contents">'), template.indexOf("</UButton>"));
 
-  test("the two limit windows, by name and as shares", () => {
-    expect(wide).toContain('$t("usage.label.window_session")');
-    expect(wide).toContain('$t("usage.label.window_weekly")');
-    expect(wide).toContain("shareText(liveWindow(session, now))");
-    expect(wide).toContain("shareText(liveWindow(weekly, now))");
+  test("the limit windows, each by its own name and as a share", () => {
+    // A window is named by the account's own word for it, so a provider that names its windows otherwise — a
+    // codex login's primary and secondary — is not read out as another provider's two.
+    expect(segment).toContain("windowLabel($t, window)");
+    expect(segment).toContain("shareText(liveWindow(window, props.now))");
+    expect(wide).not.toContain('$t("usage.label.window_session")');
+    expect(wide).not.toContain('$t("usage.label.window_weekly")');
   });
 
-  // A window belongs to the login that reported it, and the agency holds more than one. So the bar says
-  // whose the two figures are — the login a run goes out on now — and a figure with no login
-  // named is a figure about nobody.
-  test("and the login those two figures belong to", () => {
-    expect(wide).toContain("accountName");
-    // And the figures themselves are the slot the agency says the chat runs on, read off its answer
-    // rather than taken as the first row of the order.
-    expect(source).toContain("titleWindows(usage.value.active)");
-    expect(source).toContain("slotLoginText(t, usage.value.active)");
-    expect(wide).toContain("slotName(usage.active)");
+  // A window belongs to the login that reported it, and the reader holds more than one. So the bar says whose the
+  // figures are — the provider and the login whose reading stands — and the name and the figures beside it are read
+  // off the one group, never a name from one login and a figure from another.
+  test("and the provider and login those figures belong to, as one pair", () => {
+    expect(wide).toContain(':item="item"');
+    expect(wide).toContain(':name="item.group !== null ? slotName(item.group) : item.source.name"');
+    expect(segment).toContain("loginText($t, props.item.group.name, props.item.group.loginNumber)");
+    expect(segment).toContain("props.item.group.windows");
   });
 
-  // A provider with no login and no window has no limit, so it stands as one dash rather than as two
-  // windows it does not have.
-  test("and one dash where the slot has no limit to show", () => {
-    expect(wide).toContain('v-if="limitless(usage.active)"');
+  // A provider with no login and no window has no limit, so it stands as its balance or as one dash rather than as
+  // windows it does not have, and a reader who holds no account at all is told as much.
+  test("and one dash where what stands has no limit to show", () => {
+    expect(segment).toContain('$t("usage.label.balance")');
+    expect(segment).toContain('$t("usage.title.remaining")');
+    expect(wide).toContain('<span v-else class="text-muted"><span class="text-sm text-muted">{{ $t("usage.title.remaining") }}</span> —</span>');
   });
 
   test("and no figure of tokens beside them", () => {
     for (const figure of [KO.line_81, "tokenText", "totalText", "kindFigures"]) {
       expect(wide).not.toContain(figure);
+      expect(segment).not.toContain(figure);
     }
   });
 

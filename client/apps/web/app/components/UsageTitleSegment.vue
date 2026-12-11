@@ -1,8 +1,8 @@
 <template>
-  <!-- One pinned thing as the title bar says it (docs/web.md, 「Usage in the title bar」): a login or a provider by its
-       name and what it has left, a usage source by its name and its first meters. The name is the caller's, which
-       knows how the console calls a provider. -->
-  <span class="flex items-center gap-x-1.5" data-usage-pinned>
+  <!-- One thing the title bar says, pinned or the login whose reading stands (docs/web.md, 「Usage in the title
+       bar」): a login or a provider by its name and what it has left, a usage source by its name and its first
+       meters. The name is the caller's, which knows how the console calls a provider. -->
+  <span class="flex items-center gap-x-1.5" data-usage-segment>
     <span class="max-w-32 truncate text-sm text-muted">{{ props.name }}</span>
 
     <template v-if="props.item.group !== null">
@@ -46,10 +46,10 @@ import { liveWindow, moneyText, shareText, shareTone, toneClass, windowLabel } f
 import { sourceMeterFigure, sourceMeterTone } from "~/domain/usage-sources";
 
 import { loginText } from "#shared/claude-logins";
-import type { PinnedItem } from "~/domain/usage-pins";
+import type { TitleItem } from "~/domain/usage-pins";
 
 const props = defineProps<{
-  item: PinnedItem;
+  item: TitleItem;
   // How the console calls what it stands for: a provider under its name for it, a source under the one it was given.
   name: string;
   // The second the lengths are counted from.

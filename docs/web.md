@@ -1391,41 +1391,46 @@ writing the words. A wording fix is an edit to the packs alone, once the guide b
 
 ### Usage in the title bar
 
-- **On any screen, what the reader pinned stands at the right of the header; with nothing pinned, what the slot the chat
-  runs on has left.** Every group of the panel — a login, a provider that holds none — and every usage item
-  carries a pin, 제목줄에 고정, in the room pin's mark, filled while pinned. Pins are kept for the account on the
+- **On any screen, what the reader pinned stands at the right of the header; with nothing pinned, what the login
+  whose reading stands has left.** Every group of the panel — a login, a provider that holds none — and every usage
+  item carries a pin, 제목줄에 고정, in the room pin's mark, filled while pinned. Pins are kept for the account on the
   server, under the tab-state key `usage-pins`, so they stand again when the console is opened anywhere; a pin
   whose target is not there now (an account or a provider switched off) is skipped and stays kept. What is
   pinned stands in the panel's order, each as its name and what it has left — a login as 「공급자 · 로그인 · 세션 x% ·
   주간 y%」, a provider paid by the request as its balance, an item as its name and its first two meters — on one
-  line that is cut off at its end. The bar is not drawn until the pins are read, so the slot the chat runs on is
-  not shown for a moment and taken away. The slot is
-  named — its provider, and the login where the provider holds more than one, by its number within the list it stands
-  in (「System and organisation」, 「공급」) — and beside it stand two
-  windows, **session** (a 5-hour window) and **weekly** (a 7-day window), each as the share remaining, read
-  yellow at 40% or under and red at 10% or under.
-- **The slot is the agency's answer, not the screen's pick.** The agency names the agent serving the chat now:
-  the provider its road answers on and, where that provider holds logins, the one it walks to now (the
-  agency's `docs/cache-fallback.md`), with that slot's own session and weekly windows. So, with nothing pinned, the bar follows the
-  runs rather than the head of the account list, and it changes when the road moves on; another key
-  answering on the provider it was set to, such as a gate on a registered model, does not move it. The
-  provider stands under the label the agency gives it. With one login there is nothing to tell apart and
-  the bar names none. A window belongs to the login that reported it, so a figure with no login named
-  would be a figure about nobody, and the bar never borrows another login's figure for the slot.
-- **A figure the agency does not state stands as a dash.** A window of the slot that the agency names
-  no reading for reads 「—」; a slot on a provider that holds no login and reports no window — a provider
-  paid by the request — stands as its name and what it has left in money, 「잔액 US$25.60」, where the agency
-  reads a balance for it, and as its name and 「남은 사용량 —」 where it reads none, since there is no limit to
-  show; and where the agency names no slot at all, the bar shows dashes. No figure is guessed or carried over from
-  another slot.
+  line that is cut off at its end. The bar is not drawn until the pins are read, so the login whose reading stands
+  is not shown for a moment and taken away. With nothing pinned that one login stands in the same shape and on one
+  such line: it is named — its provider, and the login where the reader holds more than one, by its number within
+  the list it stands in (「System and organisation」, 「공급」) — and beside it stand its own windows, **session** (a
+  5-hour window) and **weekly** (a 7-day window), each under the name its own provider gives it and as the share
+  remaining, read yellow at 40% or under and red at 10% or under.
+- **The name and the figures beside it are one login's.** With nothing pinned the bar stands the first of the
+  reader's own logins, in the panel's order, whose reading stands now — a window still inside its own length, or a
+  balance — and where none of them holds a reading, the first of the list, which says its dash under its own name.
+  A login reports its windows only when a run of its answers, so a login the work has left behind stands with a
+  lapsed window and nothing to show; naming that login beside a dash would say nothing about what is being read,
+  while the login the runs are really on carries its figures. So the bar follows what was read rather than the head
+  of the list, whatever provider the login is on: where a codex login's usage is what is being read, the bar stands
+  that login's name and its figures, not a Claude login's name and a dash. The provider stands under this console's
+  own name for it, and under the label the agency gives it where the console has none. With one login there is
+  nothing to tell apart and the bar names none. A window belongs to the login that reported it, so a figure with no
+  login named would be a figure about nobody, and the bar never borrows another login's figure.
+- **A figure the agency does not state stands as a dash.** A window whose reset has passed reads 「—」, since the
+  login is in a window whose figure has not been read and the old one says nothing about it; a window the agency
+  states none of does not stand at all, rather than as a name beside a dash; a group on a provider that holds no
+  login and reports no window — a provider paid by the request — stands as its name and what it has left in money,
+  「잔액 US$25.60」, where the agency reads a balance for it, and as its name and 「남은 사용량 —」 where it reads none,
+  since there is no limit to show; and where the reader holds no login at all, the bar stands 「남은 사용량 —」 rather
+  than windows nobody reported. No figure is guessed or carried over from another login.
 - **There is one axis.** Standing a token count beside the percent would have that count read as a
   percent too, so no tokens stand in the title bar or in its panel.
 - **On a short bar the two fold into one meter icon.** Standing both percents would eat enough room to cut
   the room name off. The fold follows the bar's own width, the one every part of the bar folds by (「The title
   bar」). Even folded, what should be known is told — the icon stands in the loudest colour of what is pinned
-  (with nothing pinned, of the two windows), so if any is red the icon is red; a balance and a request allowance state no
+  (with nothing pinned, of the windows of the login it stands), so if any is red the icon is red; a balance and a request allowance state no
   share and stand out of it. Pressing that place opens the same panel
-  whether folded or not. Folded, what the figures are of is named in the mark's own tooltip, since
+  whether folded or not. Folded, what the figures are of is named in the mark's own tooltip — the provider and the
+  login, since
   there is nowhere else on the bar to say it; with anything pinned the tooltip stands on a wide bar too, naming it.
 - **The panel is each account's remaining usage, then the reader's own usage items.** Every Claude account that is switched
   on, on a provider that is switched on, stands as a group of its own, in the order the agency lists them and
@@ -1460,14 +1465,15 @@ writing the words. A wording fix is an edit to the packs alone, once the guide b
   their own logins are, for every reader, since the figures are of their own logins alone.
 - **Every reader reads their own logins alone, the administrator too.** The view reads the agency's fallback and
   accounts `owned` (its `docs/api.md`, 「Who a caller acts for」): the logins the account service's relations say the
-  reader owns, and nothing of the platform's or of another person's, with no exception for the administrator. So
-  the bar names the first of the reader's own logins, the one their work goes out on first, with its session and
-  weekly windows, and the panel holds a group for each of their logins; no slot of the platform's, no other account,
-  no worker's spend and, for a member, no road's balance stand in it. An administrator's panel adds the platform's
-  providers that keep a balance on their own road after their own logins, as the bullet above reads them. A reader
-  who holds no login reads no figure but their own usage items. For the administrator the view carries the platform's
-  supply apart — the slot the chat runs on, the roads and every account, as the bullets above read them — and only
-  the platform's screens (플랫폼 계정, 공급자) read its slot and accounts there.
+  reader owns, and nothing of the platform's or of another person's, with no exception for the administrator. The
+  read names no slot of its own: it answers those logins with their own windows, and the bar picks among them the
+  one whose reading stands, so the figures and the name over them are the console's own reading of what was read.
+  The panel holds a group for each of their logins; no slot of the platform's, no other account, no worker's spend
+  and, for a member, no road's balance stand in it. An administrator's panel adds the platform's providers that keep
+  a balance on their own road after their own logins, as the bullet above reads them. A reader who holds no login
+  reads no figure but their own usage items. For the administrator the view carries the platform's supply apart —
+  the slot the chat runs on, the roads and every account, as the bullets above read them — and only the platform's
+  screens (플랫폼 계정, 공급자) read its slot and accounts there.
 - **A person's own usage items stand under the accounts, for every reader.** A usage item is an address the person
   added that answers usage in the agency's fixed form (the agency's `docs/usage-sources.md`); the platform knows no
   service behind it. Each stands as a group under its name, in the order added: every meter its last reading states

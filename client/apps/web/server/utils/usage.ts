@@ -305,19 +305,14 @@ export function workerContexts(usage: Schemas["Usage"]): AgentContext[] {
 }
 
 /** What anyone reads as their own usage in the title bar (docs/web.md, 「Usage in the title bar」): their own logins
- * alone, as the agency answers a person's `owned` read, the first of them standing as the slot their own work goes out
- * on, and no other account, no worker's spend and no road of the platform's. */
+ * alone, as the agency answers a person's `owned` read, and no other account, no worker's spend and no road of the
+ * platform's. It names no slot of its own: the bar names the login whose reading stands, read off these accounts,
+ * and naming the head of the list here would pair that login's name with whatever it last reported. */
 export function personUsageView(fallback: unknown, accounts: readonly Schemas["Account"][], labels: ReadonlyMap<string, string>): UsageView {
-  const own = accountUsages(fallback, accounts, labels);
-  const first = own[0];
-
   return {
-    active:
-      first === undefined
-        ? null
-        : { provider: first.provider, label: first.label, account: first.id, accountName: first.name, loginNumber: first.loginNumber, logins: own.length, session: first.session, week: first.week, balance: first.balance },
+    active: null,
     roads: [],
-    accounts: own,
+    accounts: accountUsages(fallback, accounts, labels),
     agents: [],
     contexts: [],
     platform: null

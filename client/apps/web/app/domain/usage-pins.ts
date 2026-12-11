@@ -32,23 +32,24 @@ export function togglePin(pins: readonly string[], key: string): string[] {
   return pins.includes(key) ? pins.filter((pin) => pin !== key) : [...pins, key];
 }
 
-// One thing the title bar shows: a group of the popover's accounts and providers, or a usage source.
-export type PinnedItem = { key: string; group: UsageGroup; source: null } | { key: string; group: null; source: UsageSource };
+// One thing the title bar shows: a group of the popover's accounts and providers, or a usage source. What is pinned
+// stands as these, and so does the one group the bar stands where nothing is pinned.
+export type TitleItem = { key: string; group: UsageGroup; source: null } | { key: string; group: null; source: UsageSource };
 
 /** What the pins stand for now, in the popover's order — the groups, then the sources — and not the order they were
  * pinned in. A pin whose target is not there now is skipped, and stays kept. */
-export function pinnedItems(pins: readonly string[], groups: readonly UsageGroup[], sources: readonly UsageSource[]): PinnedItem[] {
+export function pinnedItems(pins: readonly string[], groups: readonly UsageGroup[], sources: readonly UsageSource[]): TitleItem[] {
   const kept = new Set(pins);
 
   return [
-    ...groups.filter((group) => kept.has(groupPin(group))).map((group): PinnedItem => ({ key: groupPin(group), group, source: null })),
-    ...sources.filter((source) => kept.has(sourcePin(source))).map((source): PinnedItem => ({ key: sourcePin(source), group: null, source }))
+    ...groups.filter((group) => kept.has(groupPin(group))).map((group): TitleItem => ({ key: groupPin(group), group, source: null })),
+    ...sources.filter((source) => kept.has(sourcePin(source))).map((source): TitleItem => ({ key: sourcePin(source), group: null, source }))
   ];
 }
 
-/** The loudest tone of what is pinned: a group by its two windows as they stand now, a source by its meters while it
- * is on. A balance and a request allowance state no share, so they stand out of it. */
-export function pinsLoudest(items: readonly PinnedItem[], now: number): UsageTone {
+/** The loudest tone of what the bar stands: a group by its two windows as they stand now, a source by its meters
+ * while it is on. A balance and a request allowance state no share, so they stand out of it. */
+export function itemsLoudest(items: readonly TitleItem[], now: number): UsageTone {
   const tones = items.map((item) => (item.group !== null ? loudestTone(item.group.windows.map((window) => liveWindow(window, now))) : sourcesLoudest([item.source])));
 
   if (tones.includes("error")) return "error";

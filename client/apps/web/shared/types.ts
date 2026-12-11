@@ -2102,7 +2102,9 @@ export interface PlatformUsage {
 // administrator's adding the platform's roads that keep a balance, with the platform's supply apart for the
 // administrator's platform screens.
 export interface UsageView {
-  // The first of the reader's own logins, the slot their own work goes out on; null where they hold none.
+  // No slot of the reader's own: their title bar names the login whose reading stands, read off `accounts`
+  // (docs/web.md, 「Usage in the title bar」). The field stands so that the groups of a person's view and of the
+  // platform's are read through one shape, and the platform's own slot is in `platform`.
   active: ActiveUsage | null;
   // For an administrator, each provider's own road on the platform that keeps a balance; none for anyone else.
   roads: RoadUsage[];
