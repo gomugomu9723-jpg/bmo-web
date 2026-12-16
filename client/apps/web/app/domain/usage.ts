@@ -225,16 +225,24 @@ function readingStands(group: UsageGroup, now: number): boolean {
   return group.balance !== null || group.windows.some((window) => liveWindow(window, now) !== null);
 }
 
+// Whether a group stands at its limit at a moment: a window still inside its own length that is spent to the
+// whole. The work moves off such a login onto one that still has room, so it is not the one being read.
+function atItsLimit(group: UsageGroup, now: number): boolean {
+  return group.windows.some((window) => (liveWindow(window, now)?.utilization ?? 0) >= 1);
+}
+
 // What the title bar stands where nothing is pinned (docs/web.md, 「Usage in the title bar」): the group whose reading
 // actually stands, so the name and the figure beside it are the one account's. A login reports its windows only when
 // a run of its answers, so a login the work has left behind stands with a lapsed window and nothing to show, while
 // the login the runs are really on carries its figures; naming the head of the list there would pair a name with a
-// dash and say nothing about what is being read. So the first group that holds a reading now, and where none holds
-// one, the first group, which says its dash under its own name. None where the reader holds no account at all.
+// dash and say nothing about what is being read. So the first group that holds a reading now and still has room,
+// then the first that holds a reading at all, which says its nought under its own name, and where none holds one,
+// the first group, which says its dash under its own name. None where the reader holds no account at all.
 //
 // With one group there is nothing to tell apart, and the bar names no login.
 export function titleSlot(groups: readonly UsageGroup[], now: number): UsageGroup | null {
-  const group = groups.find((one) => readingStands(one, now)) ?? groups[0];
+  const reading = groups.filter((one) => readingStands(one, now));
+  const group = reading.find((one) => !atItsLimit(one, now)) ?? reading[0] ?? groups[0];
 
   if (group === undefined) return null;
 

@@ -478,6 +478,16 @@ describe("whose reading the title bar shows", () => {
     expect(titleSlot([standingLogin, codexLogin], at)).toEqual(standingLogin);
   });
 
+  // A login spent to its limit still reports its window, but the work has moved to a login with room: that one is
+  // read, with its own name, and the spent one stands only where no other login has room.
+  test("passes over a login at its limit for one that still has room", () => {
+    const spent = group("a", { windows: [{ ...live, utilization: 1 }] });
+    const codexLogin = group("b", { provider: "codex", label: "codex", name: "Account b", windows: [primary] });
+
+    expect(titleSlot([spent, codexLogin], at)).toEqual(codexLogin);
+    expect(titleSlot([spent, group("b", { windows: [lapsed] })], at)?.id).toBe("a");
+  });
+
   // A provider paid by the request states no window, and its balance is the reading it has.
   test("and a balance counts as a reading", () => {
     const paid = group("b", { provider: "provider-x", label: "Provider X", account: null, name: null, balance: { amount: 4, currency: "USD", seenAt: at, requests: null } });

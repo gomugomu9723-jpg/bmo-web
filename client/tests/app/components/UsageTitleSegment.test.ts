@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 
-import { appFile } from "../../support/render-page";
+import "../../support/render-page";
 import { knownMode, titleSlot } from "../../../apps/web/app/domain/usage";
 import { modeLabel } from "../../../apps/web/app/domain/status";
 import { groupPin } from "../../../apps/web/app/domain/usage-pins";
@@ -19,7 +19,7 @@ import type { WordingParams } from "../../../apps/web/shared/wording";
 // The component is rendered as the server renders it, and the words are read out of the pack, so what the bar says
 // is read as a person would read it.
 
-const Segment = ((await import(appFile("components", "UsageTitleSegment.vue"))) as { default: Component }).default;
+const Segment = ((await import(new URL("../../../apps/web/app/components/UsageTitleSegment.vue", import.meta.url).pathname)) as { default: Component }).default;
 
 const AT = 1_788_000_000;
 

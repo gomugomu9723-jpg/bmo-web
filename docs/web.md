@@ -1406,7 +1406,9 @@ writing the words. A wording fix is an edit to the packs alone, once the guide b
   remaining, read yellow at 40% or under and red at 10% or under.
 - **The name and the figures beside it are one login's.** With nothing pinned the bar stands the first of the
   reader's own logins, in the panel's order, whose reading stands now — a window still inside its own length, or a
-  balance — and where none of them holds a reading, the first of the list, which says its dash under its own name.
+  balance — and still has room; a login whose standing window is spent to its limit stands only where no other
+  reading has room, since the work moves off it. Where none of them holds a reading, the first of the list, which
+  says its dash under its own name.
   A login reports its windows only when a run of its answers, so a login the work has left behind stands with a
   lapsed window and nothing to show; naming that login beside a dash would say nothing about what is being read,
   while the login the runs are really on carries its figures. So the bar follows what was read rather than the head
