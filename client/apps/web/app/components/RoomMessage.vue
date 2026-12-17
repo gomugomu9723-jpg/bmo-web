@@ -485,6 +485,7 @@
 
 <script setup lang="ts">
 import { messageQuotes } from "~/domain/passage-quotes";
+import { QUOTE_SELECTING } from "~/domain/quote-selecting";
 import { useQuoteSources } from "~/domain/quote-sources";
 import { previewLinks } from "#shared/links";
 import { secretRequestOfLink } from "#shared/secret-kinds";
@@ -494,7 +495,7 @@ import { carryFiles, carryReason, undeliveredTitle } from "#shared/not-carried";
 import { keepFitted } from "~/domain/bubble-fit";
 import { otherAnswererOf } from "~/domain/agents";
 import { quoteGroups, senderIdentity } from "~/domain/room";
-import { turnName } from "~/domain/working";
+import { speakerName } from "~/domain/working";
 import { messageMenu, reactionStrip } from "~/domain/messagemenu";
 import { mineReaction } from "~/domain/message-acts";
 import { mediaUrl } from "~/domain/player";
@@ -677,7 +678,7 @@ const { t } = useI18n();
 
 // What the listening row says, and the name the line wears.
 const listening = computed(() => props.item.run?.listening ?? null);
-const listeningName = computed(() => turnName(t, otherAnswererOf(props.item.run?.speaker)));
+const listeningName = computed(() => speakerName(t, otherAnswererOf(props.item.run?.speaker)));
 
 // The bubble's ground and corners, and whether it carries the tail. The listening row stands its
 // lines on no ground and with no tail.
@@ -941,7 +942,18 @@ const mine = computed<boolean>(() => props.item.look.side === "right");
 // whoever reads it; an agent's words and a notice stand as they were written however they look. The read only draws
 // the cards: marking and changing a passage stay with the reader's own messages.
 const quoteSource = useQuoteSources();
-const quoted = computed(() => (props.item.look.markdown || props.item.notice ? null : messageQuotes(props.item.shownText, quoteSource.value)));
+const quoteSelecting = inject(QUOTE_SELECTING, null);
+const quoted = computed(() => {
+  const read = props.item.look.markdown || props.item.notice ? null : messageQuotes(props.item.shownText, quoteSource.value);
+  const own = props.item.quote;
+
+  if (read === null || own === null || own.scope !== "message") return read;
+
+  return {
+    ...read,
+    quotes: read.quotes.map((one) => (one.messageId === own.messageId && one.sourceText === undefined ? { ...one, sourceText: own.text } : one))
+  };
+});
 // The passages read back, gathered under the message each came from so a source quoted twice stands once.
 const readQuotes = computed(() => quoteGroups(quoted.value?.quotes ?? []));
 // The quote a message answers: the whole message where it is answered. Its own passages already name a source that
@@ -1040,6 +1052,13 @@ function onPointerDown(event: PointerEvent): void {
 // on a row is choosing, not asking for the menu, so the browser's hold is turned away too — except
 // on the words of a chosen message, where the hold is the browser's selection and copy.
 function onContextMenu(event: MouseEvent): void {
+  if (quoteSelecting?.value === true) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    return;
+  }
+
   if (event.isTrusted && touched) {
     if (!textChoosable.value) {
       event.preventDefault();
@@ -1156,7 +1175,14 @@ function onClick(event: MouseEvent): void {
   }
 
   // A mac sends a context menu of its own for this and has opened the menu already; nowhere
-  // else does, so the same click opens it here.
+  // else does, so the same click opens it here. A Ctrl drag choosing several passages opens none.
+  if ((event.ctrlKey || event.metaKey) && quoteSelecting?.value === true) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    return;
+  }
+
   if (
     !menuOff.value &&
     (event.ctrlKey || event.metaKey) &&

@@ -330,12 +330,12 @@ export const UNFINISHED_NOT_OPEN = "todo.error.unfinished_not_open";
 // two in their place, not a document; the box holds them to it and the route refuses more.
 export const ANSWER_LIMIT = 2_000;
 
-// How long one turn of the talk about an item may be. It is a thing said in a narrow panel, not
+// How long one message of the talk about an item may be. It is a thing said in a narrow panel, not
 // a document; the box holds them to it and the route refuses more.
 export const TALK_LIMIT = 2_000;
 
 // The document viewer: how many matches a search of the documents returns, how long a question
-// asked of them may be, and how much of a selected passage a talk turn carries.
+// asked of them may be, and how much of a selected passage a talk message carries.
 export const DOCUMENT_SEARCH_LIMIT = 100;
 export const DOCUMENT_QUESTION_LIMIT = 500;
 export const DOCUMENT_PASSAGE_LIMIT = 4_000;
@@ -346,6 +346,9 @@ export const PASSAGE_QUOTE_LIMIT = 2_000;
 
 // How much of the quoted message's first line the source line names it by.
 export const SOURCE_PHRASE_LIMIT = 24;
+
+// How many characters of the quoted message stand before and after the quoted part in a passage's excerpt.
+export const QUOTE_SNIPPET_CONTEXT = 40;
 
 // The width at and below which the document viewer's list, document and table of contents stand one
 // at a time behind tabs, and the split view is not offered: two panes of text on a phone are two

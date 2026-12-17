@@ -119,7 +119,7 @@
                 </UButton>
               </UTooltip>
               <!-- How long the chat agent's window here has left, for as long as it is open, whether a
-                   turn runs or the listening row stands (docs/web.md, 「The window's time left stands in
+                   round runs or the listening row stands (docs/web.md, 「The window's time left stands in
                    the top bar」). -->
               <RoomWindowClock v-if="listeningWindow !== null" :closes-at="listeningWindow.closesAt" />
               <RoomInfoSheet
@@ -339,7 +339,7 @@
           <RoomMessageSkeleton />
           </ContentSkeleton>
 
-          <!-- A passing word about the turn stands at the conversation's foot. The word is no
+          <!-- A passing word about the round stands at the conversation's foot. The word is no
                message, so it keeps room of its own from the conversation above it. -->
           <MovingList v-if="outcome !== null" tag="div" filling="unfolds" :class="['mt-4 flex flex-col items-center self-center text-center text-sm text-muted', wordsWrap]" data-passing>
             <p key="said">{{ outcomeLine(t, outcome) }}</p>
@@ -387,7 +387,7 @@
         </Transition>
       </div>
 
-      <!-- Who else is writing here, and the agents answering a turn, floating in a band of its own over the input bar,
+      <!-- Who else is writing here, and the agents answering a round, floating in a band of its own over the input bar,
            or at the conversation's foot for a reader with no box (docs/web.md, 「Presence and typing」, the room's
            typing picture). -->
       <RoomTypingPicture
@@ -510,7 +510,7 @@ import { copyText } from "~/domain/copy";
 import { bodyOf, copyChipsOf, messageRef, reportOf } from "~/domain/room-copy";
 import { failureText } from "bmo-ui/app/domain/errors";
 import { deleteMessage as deleteOwnMessage, editMessage as editOwnMessage, forwardMessage as forwardCopy, mineReaction, pinMessage, reactTo, readPins as loadPins } from "~/domain/message-acts";
-import { TURN_ENDED, useBotEvents, useLiveRefresh, useRoomRun } from "~/domain/events";
+import { ROUND_ENDED, useBotEvents, useLiveRefresh, useRoomRun } from "~/domain/events";
 import { firstOpening, handedLines, secretRequestsOf, useConsoleBases, useSecretForm, useSecretRequest, useSecretSaved } from "~/domain/secret-form";
 import { useDragSelect } from "bmo-ui/app/domain/dragselect";
 import { useIsland } from "bmo-ui/app/domain/island";
@@ -521,6 +521,8 @@ import { NARROW_MAX_PX, STABLE_GUTTER, useNarrow, useScrollGutter } from "bmo-ui
 import { useTitleBarShort } from "~/domain/title-bar";
 import { stepsLanded, useBackClose } from "bmo-ui/app/domain/layers";
 import { ROOM_PICTURES } from "~/domain/gallery";
+import { QUOTE_ORIGINS, useQuoteOrigins } from "~/domain/quote-origins";
+import { QUOTE_SELECTING } from "~/domain/quote-selecting";
 import { isBackEscape } from "bmo-ui/app/domain/overlays";
 import {
   echoedKeys,
@@ -547,6 +549,7 @@ import { outboxStore } from "~/domain/outbox-store";
 import { messageQuotes, quotedMessage, rewrittenQuote } from "~/domain/passage-quotes";
 import { useQuoteSources } from "~/domain/quote-sources";
 import {
+  answererTypists,
   archivedRows,
   atFoot,
   agentAvatar,
@@ -562,16 +565,15 @@ import {
   pendingItems,
   runItem,
   runPlace,
-  runningTypists,
   senderRuns,
-  turnAnswer,
+  roundAnswer,
   useRoomFeed,
   withLives,
   wordsWrap
 } from "~/domain/room";
 import { SCROLL_BOTTOM_THRESHOLD_PX, SCROLL_TOP_THRESHOLD_PX } from "~/domain/polling";
 import { formatClock, toUnixSeconds, useNowSeconds } from "bmo-ui/app/domain/time";
-import { presenceWords, roomPresence, TYPING_BAND_PX, usePresence, useTypingTeller } from "~/domain/presence";
+import { presenceWords, roomPresence, TYPING_BAND_PX, typingAnswerers, usePresence, useTyping, useTypingTeller } from "~/domain/presence";
 import { imageUrl } from "~/domain/urls";
 import { outcomeLine } from "~/domain/working";
 import { groupRoom, listeningRuns, useRoomWindow } from "~/domain/room-window";
@@ -630,6 +632,7 @@ function handBack(): void {
 }
 
 const roomFeed = useRoomFeed(t, chatId, () => void followMove());
+const quoteOrigins = useQuoteOrigins(chatId, roomFeed.messages);
 
 const { data: listedRooms, status: roomsStatus } = useHeldRoomList();
 // The counts as the sidebar shows them, so the room opens at the first message unread by the newest count.
@@ -697,6 +700,7 @@ const quotingKey = ref<string | null>(null);
 // The passages quoted to go with the next message, kept for the room while the console stands (docs/web.md, the room
 // screen's section on quoting passages).
 const passageQuotes = useState<PassageQuote[]>(`room-quotes:${chatId}`, () => []);
+const quoteSelecting = ref(false);
 const quoteSource = useQuoteSources();
 const flashKey = ref<string | null>(null);
 const composer = useTemplateRef<{ focus: () => void; attach: (files: File[]) => void; clear: (options?: { keepPreviews?: boolean }) => void; handOver: () => ComposerTray; takeOver: (tray: ComposerTray) => void }>("composer");
@@ -807,8 +811,8 @@ const focusedKey = ref<string | null>(null);
 const { runs, outcome } = useRoomRun(chatId, {
   onJudgement: (judgement: Judgement) => roomFeed.addLiveJudgement(judgement),
   onSettled: () => settle(),
-  // A turn that sent its answer stands its row until that answer is in the feed, found as its row finds it.
-  answered: (run: RunState) => turnAnswer(run, (otherAnswererOf(run.speaker) ?? botSpeaker(roomFeed.messages.value)).id, roomFeed.messages.value) !== undefined
+  // A round that sent its answer stands its row until that answer is in the feed, found as its row finds it.
+  answered: (run: RunState) => roundAnswer(run, (otherAnswererOf(run.speaker) ?? botSpeaker(roomFeed.messages.value)).id, roomFeed.messages.value) !== undefined
 });
 
 // The room's pinned messages as the receiver lists them (docs/web.md, 「What was done to a message」), newest pin
@@ -1024,6 +1028,8 @@ const pictureViewer = useTemplateRef<{ show: (messageId: ExactMessageId, title: 
 provide(ROOM_PICTURES, {
   open: (messageId: ExactMessageId, named: string, place?: number) => void pictureViewer.value?.show(messageId, named, place)
 });
+provide(QUOTE_ORIGINS, quoteOrigins);
+provide(QUOTE_SELECTING, quoteSelecting);
 
 // The viewer's and the room information's show-in-message: the message the picture or the file went out in, once
 // what stood over the screen has closed and its step in the history has been taken back, brought into view and
@@ -1036,7 +1042,7 @@ async function showInMessage(messageId: ExactMessageId): Promise<void> {
 }
 
 
-// Whether this room is a group, where the chat agent listens through its window and passes turns over without
+// Whether this room is a group, where the chat agent listens through its window and passes rounds over without
 // a word (docs/web.md, 「The listening row」). The owner's chat is this app's own answer, or the bot's
 // for a reader this app does not answer it for.
 const group = computed<boolean>(() => groupRoom(chatId, owner.value.chatId ?? control.value?.ownerChatId ?? null));
@@ -1359,8 +1365,9 @@ useBackClose(selecting, () => stopSelecting());
 // What the row waiting on the chat agent wears: the picture the chat agent's own answer will wear in this room.
 const botFace = computed(() => botAvatar(roomFeed.messages.value, avatars.value));
 
-// The agents answering a running turn, as the typing picture draws them among the people writing.
-const agentTypists = computed(() => runningTypists(runs.value, roomFeed.messages.value, avatars.value, t));
+// The agents the room's answerer typing marks say are writing, as the typing picture draws them among the people writing.
+const typingHeld = useTyping();
+const agentTypists = computed(() => answererTypists(typingAnswerers(typingHeld.value.get(chatId)), roomFeed.messages.value, avatars.value, t));
 
 // The name and face the listening row wears: the default answerer's are the ones its answer will wear
 // in this room; any other supervisor's are its own, the label the agents table gives it and the face its
@@ -1373,7 +1380,7 @@ function runShown(run: RunState): { speaker: Speaker; avatar: AvatarProps } {
     : { speaker: { id: other.id, name: agentLabel(t, other.name) }, avatar: agentAvatar(avatars.value, other.name) };
 }
 
-// The chat agent's listening row, while its window in a group room is open and it runs no turn. A
+// The chat agent's listening row, while its window in a group room is open and it runs no round. A
 // row is built the way every other row is and handed to the same component; the default answerer's
 // wears the name and picture its answer will wear in this room.
 const turnRows = computed<FeedItem[]>(() =>
@@ -1497,7 +1504,7 @@ watch(
     const rows = new Map(dayRuns.value.flatMap((entry) => entry.runs.flatMap((run) => run.rows)).map((row) => [row.key, row]));
     const rising = fresh.filter((key) => !pending.has(key) && !(handedOver && rows.get(key)?.look.side === "right"));
 
-    // More rows at once than a turn says is the room being read back — a page landing after a read
+    // More rows at once than a round says is the room being read back — a page landing after a read
     // that failed, a stream that came back — and nothing of it rises.
     if (rising.length === 0 || fresh.length > ARRIVALS_AT_ONCE) {
       return;
@@ -1863,7 +1870,7 @@ function onQuotePress(event: MouseEvent): void {
 
   if (
     target instanceof Element &&
-    target.closest("[data-quoting], [data-quote-panel], [data-quote-note], [role='status']") === null &&
+    target.closest("[data-quoting], [data-quote-panel], [data-quote-note], [data-quote-menu], [role='status']") === null &&
     (getSelection()?.isCollapsed ?? true)
   ) {
     stopQuote();
@@ -1871,7 +1878,7 @@ function onQuotePress(event: MouseEvent): void {
 }
 
 function onQuoteKey(event: KeyboardEvent): void {
-  if (event.key === "Escape" && document.querySelector("[data-quote-panel]") === null) {
+  if (event.key === "Escape" && document.querySelector("[data-quote-panel]") === null && document.querySelector("[data-quote-menu]") === null) {
     stopQuote();
   }
 }
@@ -1926,13 +1933,13 @@ function quotesReply(quotes: readonly PassageQuote[]): Quote | null {
   return item === undefined ? null : replyOf(item);
 }
 
-// Sending words just chosen as a reply: the one passage goes at once as a reply to its message, leaving the box and
-// what it holds as they stand.
-function sendQuote(quote: PassageQuote): void {
-  const item = items.value.find((held): held is ArchivedItem => held.messageId === quote.messageId);
+// Sending words just chosen as a reply: one or several passages go at once as one message, a reply where they all
+// came from one message, leaving the box and what it holds as they stand.
+function sendQuote(quotes: PassageQuote[]): void {
+  if (quotes.length === 0) return;
 
   stopQuote();
-  void send({ text: quotedMessage("", [quote]), files: [] }, false, item === undefined ? null : replyOf(item));
+  void send({ text: quotedMessage("", quotes), files: [] }, false, quotesReply(quotes));
 }
 
 // A passage of the reader's own sent message given new words, or taken out where they are null: the message is
@@ -2949,7 +2956,7 @@ function drop(keys: readonly string[], handed: ReadonlySet<string> = new Set()):
 // A run that ended wrote its message and its judgements; the archive is asked again at once,
 // and once more a moment later for whatever landed just after.
 //
-// The first read is what this answers with, and the row standing for the turn waits on it: that
+// The first read is what this answers with, and the row standing for the round waits on it: that
 // row gives its place up only once the answer is in the feed to take it, so the conversation is
 // never short by the row's height in between. Everything after that read — holding the feed at
 // the bottom, and the second read — happens once the row has changed hands.
@@ -3219,10 +3226,10 @@ useLiveRefresh(
   }
 );
 
-// Whether the bot is there decides what this room may do. A turn that ended anywhere is the bot
+// Whether the bot is there decides what this room may do. A round that ended anywhere is the bot
 // answering, so that is when it is asked again. It moves only the box a member is not given.
 if (administrator.value) {
-  useLiveRefresh(() => void readControl(), { on: TURN_ENDED, everyMs: POLL_INTERVAL_MS });
+  useLiveRefresh(() => void readControl(), { on: ROUND_ENDED, everyMs: POLL_INTERVAL_MS });
 }
 
 async function refreshFeed(): Promise<void> {

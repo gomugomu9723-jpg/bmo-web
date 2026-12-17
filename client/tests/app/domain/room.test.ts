@@ -30,12 +30,12 @@ import {
   RUN_JOIN_SECONDS,
   runItem,
   runPlace,
-  runningTypists,
+  answererTypists,
   sendMark,
   senderIdentity,
   senderRuns,
   stickerEmojiOf,
-  turnAnswer,
+  roundAnswer,
   sideLayout,
   sideOf,
   withoutMediaMark,
@@ -49,6 +49,7 @@ import { outboxOf, withChecking, withFailed, withSent } from "../../../apps/web/
 import { listeningRuns } from "../../../apps/web/app/domain/room-window";
 
 import type { ArchivedMessage, Judgement } from "../../../apps/web/shared/types";
+import type { TypingEntry } from "../../../apps/web/app/domain/presence";
 import { bmoLabel, holdCatalogue } from "../../../apps/web/app/domain/agents";
 import { catalogueRow } from "../../support/catalogue";
 import { avatarFor, FACE_TONES, hueOf } from "../../../apps/web/app/domain/avatars";
@@ -134,8 +135,8 @@ describe("an album of pictures", () => {
   });
 });
 
-// A turn that ends in silence is written down on the message it read and shows nothing in the room.
-describe("a message a turn ended on in silence", () => {
+// A round that ends in silence is written down on the message it read and shows nothing in the room.
+describe("a message a round ended on in silence", () => {
   function judged(id: number, stage: string): Judgement {
     return { id, chatId: ROOM_ID, messageId: "2", stage, verdict: "SKIP", detail: null, createdAt: 1_788_000_010 };
   }
@@ -179,7 +180,7 @@ describe("a briefing of a line", () => {
     expect(rows.map((row) => row.messageId)).toEqual(["9148"]);
   });
 
-  // A summary of a notice turn and the report it speaks arrive in either order; whichever comes first,
+  // A summary of a notice round and the report it speaks arrive in either order; whichever comes first,
   // the voice is never a row of its own.
   test("a summary whose voice arrives before its report stands as no row while it awaits the line", () => {
     const awaiting = { ...archived(9149, "Job 548 finished.", "agent-a"), briefs: null, awaitsLine: true };
@@ -242,9 +243,9 @@ describe("the row that stands while the chat agent is working", () => {
   });
 });
 
-// The agents answering a running turn, as the typing picture draws them beside the people writing.
-describe("the agents answering a running turn", () => {
-  const turn = (over: Partial<RunState> = {}): RunState => ({ messageId: null, startedAt: 1_788_000_000, received: null, progress: null, ...over });
+// The agents the answerer typing marks name, as the typing picture draws them beside the people writing.
+describe("the agents answering as their typing marks say", () => {
+  const mark = (name: string): TypingEntry => ({ who: { kind: "answerer" }, speaker: { id: null, name }, until: null });
 
   afterAll(() => holdCatalogue([]));
 
@@ -252,9 +253,9 @@ describe("the agents answering a running turn", () => {
     holdCatalogue([]);
 
     const messages = [archived(1, KO.line_195, "agent-a"), { ...archived(2, KO.line_195, "agent-a"), agent: true }];
-    const [typist] = runningTypists([turn({ speaker: { id: 87, name: "agent-a" } })], messages, avatars, wording);
+    const [typist] = answererTypists([mark("agent-a")], messages, avatars, wording);
 
-    expect(typist?.key).toBe("turn:bmo");
+    expect(typist?.key).toBe("answerer:agent-a");
     expect(typist?.name).toBe(bmoLabel());
     expect(typist?.face).toEqual(botAvatar(messages, avatars));
   });
@@ -263,21 +264,15 @@ describe("the agents answering a running turn", () => {
     holdCatalogue([catalogueRow("agent-b", "room", "Supervisor B")]);
 
     const faces: AvatarIndex = new Map([["agent:agent-b", "/agent-b.jpg"]]);
-    const [typist] = runningTypists([turn({ speaker: { id: 5, name: "agent-b" } })], [], faces, wording);
+    const [typist] = answererTypists([mark("agent-b")], [], faces, wording);
 
-    expect(typist).toEqual({ key: "turn:speaker:agent-b", name: "Supervisor B", face: agentAvatar(faces, "agent-b") });
-  });
-
-  test("leaves a listening window out, which is no turn", () => {
-    const window = listeningRuns([], { since: 1_788_000_000, closesAt: 1_788_000_180 })[0]!;
-
-    expect(runningTypists([window], [], avatars, wording)).toEqual([]);
+    expect(typist).toEqual({ key: "answerer:agent-b", name: "Supervisor B", face: agentAvatar(faces, "agent-b") });
   });
 
   test("stands two supervisors answering at once as two typists", () => {
     holdCatalogue([catalogueRow("agent-b", "room", "Supervisor B")]);
 
-    const typists = runningTypists([turn({ speaker: { id: 87, name: "agent-a" } }), turn({ speaker: { id: 5, name: "agent-b" } })], [], avatars, wording);
+    const typists = answererTypists([mark("agent-a"), mark("agent-b")], [], avatars, wording);
 
     expect(typists.map((typist) => typist.name)).toEqual([bmoLabel(), "Supervisor B"]);
     expect(new Set(typists.map((typist) => typist.key)).size).toBe(2);
@@ -286,7 +281,7 @@ describe("the agents answering a running turn", () => {
   test("joins their names under the room's typing words", () => {
     holdCatalogue([catalogueRow("agent-b", "room", "Supervisor B")]);
 
-    const typists = runningTypists([turn({ speaker: { id: 87, name: "agent-a" } }), turn({ speaker: { id: 5, name: "agent-b" } })], [], avatars, wording);
+    const typists = answererTypists([mark("agent-a"), mark("agent-b")], [], avatars, wording);
 
     expect(typingWords(wording, typists)).toBe(wording("room.label.typing_names", { names: `${bmoLabel()}, Supervisor B` }));
   });
@@ -309,7 +304,7 @@ describe("an answer sent in the owner's own account", () => {
     expect(row?.look).toMatchObject({ role: "assistant", avatar: { text: "A", alt: "Agent A" } });
   });
 
-  test("and the row standing for the agent's next turn wears the same", () => {
+  test("and the row standing for the agent's next round wears the same", () => {
     holdCatalogue([catalogueRow("agent-a", "chat", "Agent A")]);
 
     expect(botSpeaker([voiced(1)])).toEqual({ id: owner, name: "Agent A" });
@@ -1161,7 +1156,7 @@ describe("what a row hands over when it is copied", () => {
 // A room screen used to read the newest hundred messages again every time the bot said one
 // message had landed. In a fast room that is a hundred rows a minute at the screen for the sake
 // of one, and worse than the clock it replaced. The news names the message, so the news is
-// answered by reading past what the room already holds — one row on the ordinary turn.
+// answered by reading past what the room already holds — one row on the ordinary round.
 describe("what one piece of news is worth reading", () => {
   const page = 100;
   // What the room is holding, oldest last — which is the order a page arrives in.
@@ -1271,7 +1266,7 @@ describe("the row a listening turn stands in", () => {
 
     expect(row.run).toBe(listening);
     expect(row.run?.listening).toEqual({ closesAt: 1_788_490_180 });
-    expect(row.key).toBe("turn:bmo");
+    expect(row.key).toBe("run:bmo");
     expect(row.text).toBe("");
     expect(row.parts).toEqual([]);
     expect(row.judgements).toEqual([]);
@@ -1437,7 +1432,7 @@ describe("a sender's run", () => {
   });
 });
 
-// The answer a turn sent, found as the turn's own line in the feed.
+// The answer a round sent, found as the round's own line in the feed.
 describe("the answer a turn sent", () => {
   const writing: NonNullable<RunState["progress"]> = {
     phase: "writing",
@@ -1461,20 +1456,20 @@ describe("the answer a turn sent", () => {
     const line = { ...answer, senderId: null, speaker: "agent-a" };
     const another = { ...line, messageId: "3", speaker: "agent-b" };
 
-    expect(turnAnswer(named, null, [line, another])).toBe(line);
-    expect(turnAnswer(named, null, [archived(1, KO.line_924), another])).toBeUndefined();
+    expect(roundAnswer(named, null, [line, another])).toBe(line);
+    expect(roundAnswer(named, null, [archived(1, KO.line_924), another])).toBeUndefined();
   });
 
-  // A round answers and goes on: a message pushed into it after its first answer is what its later turn reads, and
-  // that turn began with the round, before the first answer.
-  test("a later turn of a round that already answered reads past that answer, which is not its own", () => {
+  // A round answers and goes on: a message pushed into it after its first answer is what its later send reads, and
+  // that send began with the round, before the first answer.
+  test("a later send of a round that already answered reads past that answer, which is not its own", () => {
     const later = { ...run, messageId: "3" };
     const first = { ...answer, sentAt: 1_788_000_020 };
     const asked = { ...archived(3, KO.line_924), sentAt: 1_788_000_030 };
     const second = { ...answer, messageId: "4", sentAt: 1_788_000_040 };
 
-    expect(turnAnswer(later, 87, [archived(1, KO.line_925), first, asked])).toBeUndefined();
-    expect(turnAnswer(later, 87, [archived(1, KO.line_925), first, asked, second])).toBe(second);
+    expect(roundAnswer(later, 87, [archived(1, KO.line_925), first, asked])).toBeUndefined();
+    expect(roundAnswer(later, 87, [archived(1, KO.line_925), first, asked, second])).toBe(second);
   });
 
   test("a system notice and a voice briefing are never the answer", () => {
@@ -1482,16 +1477,16 @@ describe("the answer a turn sent", () => {
     const briefing = { ...answer, messageId: "4", briefs: "2" };
     const awaiting = { ...answer, messageId: "5", awaitsLine: true };
 
-    expect(turnAnswer(run, 87, [notice, briefing, awaiting])).toBeUndefined();
-    expect(turnAnswer(run, 87, [answer, notice, briefing, awaiting])).toBe(answer);
+    expect(roundAnswer(run, 87, [notice, briefing, awaiting])).toBeUndefined();
+    expect(roundAnswer(run, 87, [answer, notice, briefing, awaiting])).toBe(answer);
   });
 
-  test("the message the turn's ending named is its answer, whoever it stands under", () => {
+  test("the message the round's ending named is its answer, whoever it stands under", () => {
     const sent = { ...answer, messageId: "6", senderId: 4_218_991, speaker: "agent-b" };
 
-    expect(turnAnswer({ ...run, answer: "6" }, 87, [sent, answer])).toBe(sent);
-    // Until it is in the feed, the turn's own line stands for it.
-    expect(turnAnswer({ ...run, answer: "6" }, 87, [answer])).toBe(answer);
+    expect(roundAnswer({ ...run, answer: "6" }, 87, [sent, answer])).toBe(sent);
+    // Until it is in the feed, the round's own line stands for it.
+    expect(roundAnswer({ ...run, answer: "6" }, 87, [answer])).toBe(answer);
   });
 });
 
